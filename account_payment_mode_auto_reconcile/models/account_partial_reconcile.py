@@ -4,7 +4,6 @@ from odoo import api, fields, models
 
 
 class AccountPartialReconcile(models.Model):
-
     _inherit = "account.partial.reconcile"
 
     payment_mode_auto_reconcile = fields.Boolean()

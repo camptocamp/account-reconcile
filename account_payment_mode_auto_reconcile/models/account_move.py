@@ -6,7 +6,6 @@ from odoo import api, fields, models
 
 
 class AccountMove(models.Model):
-
     _inherit = "account.move"
 
     payment_mode_warning = fields.Char(
@@ -75,7 +74,8 @@ class AccountMove(models.Model):
                     not partial_allowed
                     and invoice.currency_id.compare_amounts(
                         credit["amount"], invoice.amount_residual
-                    ) > 0
+                    )
+                    > 0
                 ):
                     continue
                 invoice.js_assign_outstanding_line(credit.get("id"))
@@ -105,8 +105,12 @@ class AccountMove(models.Model):
             partials.filtered("payment_mode_auto_reconcile").unlink()
 
     @api.depends(
-        "move_type", "payment_mode_id", "payment_state", "state",
-        "invoice_has_outstanding", "line_ids.matched_debit_ids",
+        "move_type",
+        "payment_mode_id",
+        "payment_state",
+        "state",
+        "invoice_has_outstanding",
+        "line_ids.matched_debit_ids",
         "line_ids.matched_credit_ids",
     )
     def _compute_payment_mode_warning(self):

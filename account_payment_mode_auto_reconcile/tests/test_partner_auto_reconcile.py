@@ -1,8 +1,9 @@
 # Copyright 2019 Camptocamp SA
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import Command, fields
-from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.tests import tagged
+
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
 
 @tagged("post_install", "-at_install")
@@ -33,7 +34,9 @@ class TestPartnerAutoReconcile(AccountTestInvoicingCommon):
                     Command.create(
                         {
                             "name": "Service",
-                            "account_id": self.company_data["default_account_revenue"].id,
+                            "account_id": self.company_data[
+                                "default_account_revenue"
+                            ].id,
                             "quantity": 1,
                             "price_unit": amount,
                             "tax_ids": [Command.clear()],
@@ -82,7 +85,9 @@ class TestPartnerAutoReconcile(AccountTestInvoicingCommon):
         credit.action_post()
         invoice = self._invoice()
         invoice.action_post()
-        line = credit.line_ids.filtered(lambda line: line.account_type == "asset_receivable")
+        line = credit.line_ids.filtered(
+            lambda line: line.account_type == "asset_receivable"
+        )
         invoice.js_assign_outstanding_line(line.id)
         self._payment()
         invoice.payment_mode_id = self.payment_mode
@@ -111,7 +116,7 @@ class TestPartnerAutoReconcile(AccountTestInvoicingCommon):
         invoice.action_post()
         self.assertEqual(invoice.amount_residual, 100)
         self.payment_mode.auto_reconcile_allow_partial = True
-        invoice.auto_reconcile_credits()
+        invoice.payment_mode_id = self.payment_mode
         self.assertEqual(invoice.amount_residual, 0)
         invoice.payment_mode_id = False
         self.assertEqual(invoice.amount_residual, 100)

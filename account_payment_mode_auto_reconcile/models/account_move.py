@@ -2,7 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from operator import itemgetter
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 
 
 class AccountMove(models.Model):
@@ -17,7 +17,7 @@ class AccountMove(models.Model):
     )
 
     def action_post(self):
-        res = super(AccountMove, self).action_post()
+        res = super().action_post()
         for invoice in self:
             if invoice.move_type != "out_invoice":
                 continue
@@ -30,7 +30,7 @@ class AccountMove(models.Model):
         return res
 
     def write(self, vals):
-        res = super(AccountMove, self).write(vals)
+        res = super().write(vals)
         if "payment_mode_id" in vals or "state" in vals:
             for invoice in self:
                 # Do not auto reconcile anything else than open customer inv
@@ -73,7 +73,9 @@ class AccountMove(models.Model):
             for credit in sorted_credits:
                 if (
                     not partial_allowed
-                    and credit.get("amount") > invoice.amount_residual
+                    and invoice.currency_id.compare_amounts(
+                        credit["amount"], invoice.amount_residual
+                    ) > 0
                 ):
                     continue
                 invoice.js_assign_outstanding_line(credit.get("id"))
@@ -94,26 +96,18 @@ class AccountMove(models.Model):
 
     def auto_unreconcile_credits(self):
         for invoice in self:
-            payments_info = invoice.invoice_payments_widget
-            for payment in payments_info.get("content", []):
-                payment_aml = (
-                    self.env["account.payment"]
-                    .browse(payment.get("account_payment_id"))
-                    .line_ids
-                )
-
-                aml = payment_aml.filtered(lambda l: l.matched_debit_ids)
-                for apr in aml.matched_debit_ids:
-                    if apr.amount != payment.get("amount"):
-                        continue
-                    if (
-                        apr.payment_mode_auto_reconcile
-                        and apr.debit_move_id.move_id == invoice
-                    ):
-                        aml.remove_move_reconcile()
+            # Unlink only this invoice's flagged partials: using the payment's
+            # lines removes reconciliations belonging to other invoices too.
+            lines = invoice.line_ids.filtered(
+                lambda line: line.account_type == "asset_receivable"
+            )
+            partials = lines.matched_debit_ids | lines.matched_credit_ids
+            partials.filtered("payment_mode_auto_reconcile").unlink()
 
     @api.depends(
-        "move_type", "payment_mode_id", "payment_id", "state", "invoice_has_outstanding"
+        "move_type", "payment_mode_id", "payment_state", "state",
+        "invoice_has_outstanding", "line_ids.matched_debit_ids",
+        "line_ids.matched_credit_ids",
     )
     def _compute_payment_mode_warning(self):
         # TODO Improve me but watch out
@@ -125,9 +119,9 @@ class AccountMove(models.Model):
                 ]
             )
             if invoice.move_type != "out_invoice" or (
-                invoice.state == "posted" and invoice.payment_state != "paid"
+                invoice.state == "posted" and invoice.payment_state == "paid"
             ):
-                invoice.payment_mode_warning = ""
+                invoice.payment_mode_warning = False
                 invoice.display_payment_mode_warning = False
                 continue
             invoice.display_payment_mode_warning = True
@@ -136,7 +130,7 @@ class AccountMove(models.Model):
                 and invoice.payment_mode_id
                 and invoice.payment_mode_id.auto_reconcile_outstanding_credits
             ):
-                invoice.payment_mode_warning = _(
+                invoice.payment_mode_warning = self.env._(
                     "Validating invoices with this payment mode will reconcile"
                     " any outstanding credits."
                 )
@@ -149,7 +143,7 @@ class AccountMove(models.Model):
                     or not invoice.payment_mode_id.auto_reconcile_outstanding_credits
                 )
             ):
-                invoice.payment_mode_warning = _(
+                invoice.payment_mode_warning = self.env._(
                     "Changing payment mode will unreconcile existing auto "
                     "reconciled payments."
                 )
@@ -161,9 +155,9 @@ class AccountMove(models.Model):
                 and invoice.payment_mode_id.auto_reconcile_outstanding_credits
                 and invoice.invoice_has_outstanding
             ):
-                invoice.payment_mode_warning = _(
+                invoice.payment_mode_warning = self.env._(
                     "Changing payment mode will reconcile outstanding credits."
                 )
             else:
-                invoice.payment_mode_warning = ""
+                invoice.payment_mode_warning = False
                 invoice.display_payment_mode_warning = False

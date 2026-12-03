@@ -5,6 +5,10 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account_payment_partner.view_move_form" />
         <field name="arch" type="xml">
+            <!-- Allow switching payment mode to reconcile or undo automatic credits. -->
+            <field name="payment_mode_id" position="attributes">
+                <attribute name="readonly">state not in ['draft', 'posted']</attribute>
+            </field>
             <field name="payment_mode_id" position="before">
                 <field name="display_payment_mode_warning" invisible="True" />
             </field>
@@ -14,7 +18,7 @@
                     colspan="2"
                     style="padding-top:0px; padding-left:0px"
                     class="alert oe_edit_only"
-                    attrs="{'invisible': [('display_payment_mode_warning', '!=', True)]}"
+                    invisible="not display_payment_mode_warning"
                     role="alert"
                 >
                     <field name="payment_mode_warning" nolabel="1" />

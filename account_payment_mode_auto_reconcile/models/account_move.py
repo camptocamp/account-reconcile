@@ -9,11 +9,6 @@ class AccountMove(models.Model):
 
     _inherit = "account.move"
 
-    # Allow changing payment mode in open state
-    # TODO: Check if must be done in account_payment_partner instead
-    payment_mode_id = fields.Many2one(
-        states={"draft": [("readonly", False)], "posted": [("readonly", False)]}
-    )
     payment_mode_warning = fields.Char(
         compute="_compute_payment_mode_warning",
     )
